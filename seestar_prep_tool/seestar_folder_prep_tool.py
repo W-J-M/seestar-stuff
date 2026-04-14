@@ -43,6 +43,21 @@ def organize_files(base_path):
 
     return moved_fit, moved_jpg, deleted_thn, lights_folder, jpegs_folder
 
+
+def find_subfolders(base_path):
+    """Return all directories whose names end with '_sub'."""
+    subfolders = []
+    if os.path.basename(base_path).lower().endswith("_sub"):
+        subfolders.append(base_path)
+
+    for root, dirs, _ in os.walk(base_path):
+        for d in dirs:
+            if d.lower().endswith("_sub"):
+                subfolders.append(os.path.join(root, d))
+
+    return sorted(set(subfolders))
+
+
 def open_folder(path):
     """Open a folder in the system’s file explorer."""
     try:
@@ -60,7 +75,10 @@ def main():
     root.withdraw()  # Hide main window
 
     while True:
-        messagebox.showinfo("Select Folder", "Please select the folder containing your .fit/.fits and .jpg files.")
+        messagebox.showinfo(
+            "Select Folder",
+            "Please select the folder that contains the date/model folders, or select a folder whose name ends with _sub."
+        )
         folder_selected = filedialog.askdirectory(title="Select your image folder")
 
         if not folder_selected:
@@ -68,7 +86,23 @@ def main():
             break
 
         try:
-            moved_fit, moved_jpg, deleted_thn, lights_folder, jpegs_folder = organize_files(folder_selected)
+            subfolders = find_subfolders(folder_selected)
+            if subfolders:
+                folders_to_process = subfolders
+            else:
+                folders_to_process = [folder_selected]
+
+            total_fit = 0
+            total_jpg = 0
+            total_thn = 0
+            processed_targets = []
+
+            for folder in folders_to_process:
+                moved_fit, moved_jpg, deleted_thn, lights_folder, jpegs_folder = organize_files(folder)
+                total_fit += moved_fit
+                total_jpg += moved_jpg
+                total_thn += deleted_thn
+                processed_targets.append(folder)
         except Exception as e:
             messagebox.showerror("Error", f"Something went wrong:\n{e}")
             # Ask whether to try another folder
@@ -80,20 +114,24 @@ def main():
 
         summary = (
             f"Done organizing:\n\n"
-            f"• Moved FIT/FITS: {moved_fit}\n"
-            f"• Moved JPEGs:   {moved_jpg}\n"
-            f"• Deleted *_thn: {deleted_thn}\n\n"
+            f"• Moved FIT/FITS: {total_fit}\n"
+            f"• Moved JPEGs:   {total_jpg}\n"
+            f"• Deleted *_thn: {total_thn}\n\n"
+            f"Processed {len(processed_targets)} folder(s).\n"
             f"Base folder:\n{folder_selected}"
         )
         messagebox.showinfo("Organization Complete", summary)
 
-        # Offer to open the destination folders (only if they contain something new)
-        if moved_fit > 0:
-            if messagebox.askyesno("Open Lights Folder?", "Open the 'Lights' folder now?"):
-                open_folder(lights_folder)
-        if moved_jpg > 0:
-            if messagebox.askyesno("Open Jpegs Folder?", "Open the 'Jpegs' folder now?"):
-                open_folder(jpegs_folder)
+        if len(processed_targets) == 1:
+            if total_fit > 0:
+                if messagebox.askyesno("Open Lights Folder?", "Open the 'Lights' folder now?"):
+                    open_folder(lights_folder)
+            if total_jpg > 0:
+                if messagebox.askyesno("Open Jpegs Folder?", "Open the 'Jpegs' folder now?"):
+                    open_folder(jpegs_folder)
+        else:
+            if messagebox.askyesno("Open Folder?", "Open the selected base folder now?"):
+                open_folder(folder_selected)
 
         # Ask to process another folder
         again = messagebox.askyesno("Process Another Folder", "Would you like to organize another folder?")
