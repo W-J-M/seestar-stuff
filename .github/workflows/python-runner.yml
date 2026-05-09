@@ -1,0 +1,20 @@
+name: Python runner
+
+on: [push, pull_request]
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.x'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+      - name: Run syntax check
+        run: python -m py_compile seestar_prep_tool/seestar_folder_prep_tool.py
+      - name: Run smoke test
+        run: python .github/scripts/smoke_test.py
